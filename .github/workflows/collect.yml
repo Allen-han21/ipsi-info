@@ -1,0 +1,42 @@
+name: Data Collection
+
+on:
+  schedule:
+    # 매일 오전 6시 KST (UTC 21:00)
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Collection source'
+        default: 'all'
+        type: choice
+        options: [all, data-go-kr]
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Collect data
+        run: uv run ipsi-collect collect --source ${{ inputs.source || 'all' }}
+        env:
+          DATA_GO_KR_API_KEY: ${{ secrets.DATA_GO_KR_API_KEY }}
+          CAREER_API_KEY: ${{ secrets.CAREER_API_KEY }}
+
+      - name: Show status
+        run: uv run ipsi-collect status
+
+      - name: Upload DB
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipsi-db-${{ github.run_number }}
+          path: data/ipsi_info.db
+          retention-days: 30
